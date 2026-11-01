@@ -144,8 +144,8 @@ class TurboDepthRenderer(
                     // The limiting axis stays at 1.0; the other expands to cover the
                     // viewport. This intentionally crops a small amount from the sides
                     // (or top/bottom on a wider surface) instead of leaving black bars.
-                    val fitX = if (surfaceAspect > imageAspect) 1f else surfaceAspect / imageAspect
-                    val fitY = if (surfaceAspect > imageAspect) imageAspect / surfaceAspect else 1f
+                    val fitX = if (surfaceAspect > imageAspect) 1f else imageAspect / surfaceAspect
+                    val fitY = if (surfaceAspect > imageAspect) surfaceAspect / imageAspect else 1f
 
                     GLES20.glViewport(0, 0, width, height)
                     GLES20.glClearColor(0f, 0f, 0f, 1f)
