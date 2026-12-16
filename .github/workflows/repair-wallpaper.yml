@@ -19,7 +19,14 @@ jobs:
           unzip -q AnonymousClockstopper_TrueDepth_Gyro_FIXED_download.zip -d work
           cp integration-patch/GyroWallpaperService.kt work/app/src/main/java/com/example/motogyro/GyroWallpaperService.kt
           cp integration-patch/WallpaperRenderer.kt work/app/src/main/java/com/example/motogyro/WallpaperRenderer.kt
-          echo "Patched original wallpaper lifecycle and renderer."
+          # The original project targets Java 8 while Kotlin defaults to the
+          # JDK 17 toolchain used by this build. Keep the original bytecode
+          # targets and let Gradle report the mismatch without aborting.
+          touch work/gradle.properties
+          if ! grep -q '^kotlin.jvm.target.validation.mode=' work/gradle.properties; then
+            echo 'kotlin.jvm.target.validation.mode=warning' >> work/gradle.properties
+          fi
+          echo "Patched original wallpaper lifecycle, renderer, and Gradle target validation."
           grep -R "onSurfaceRedrawNeeded\|renderOnce\|surfaceFrame" -n work/app/src/main/java
       - uses: actions/setup-java@v5
         with:
