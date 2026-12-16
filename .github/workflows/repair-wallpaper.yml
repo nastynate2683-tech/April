@@ -1,0 +1,58 @@
+name: Inspect and build original APRIL wallpaper
+on:
+  push:
+    branches:
+      - repair/moto-g-play-2026
+    paths:
+      - .github/workflows/repair-wallpaper.yml
+      - integration-patch/**
+      - AnonymousClockstopper_TrueDepth_Gyro_FIXED_download.zip
+  workflow_dispatch:
+jobs:
+  inspect-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack original project archive
+        run: |
+          mkdir -p work
+          unzip -q AnonymousClockstopper_TrueDepth_Gyro_FIXED_download.zip -d work
+          echo "=== ARCHIVE CONTENTS ==="
+          find work -maxdepth 5 -type f | sort | head -250
+          echo "=== ANDROID PROJECT FILES ==="
+          find work -type f \( -name AndroidManifest.xml -o -name build.gradle -o -name build.gradle.kts -o -name settings.gradle -o -name settings.gradle.kts -o -name gradlew \) -print
+          echo "=== WALLPAPER SOURCE FILES ==="
+          find work -type f \( -iname '*Wallpaper*' -o -iname '*Renderer*' -o -iname '*Parallax*' \) -print
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Build original Android project when wrapper is present
+        id: build
+        continue-on-error: true
+        run: |
+          WRAPPER="$(find work -type f -name gradlew -print -quit)"
+          if [ -z "$WRAPPER" ]; then
+            echo "No Gradle wrapper found in source archive." | tee work/build-status.txt
+            exit 2
+          fi
+          PROJECT_DIR="$(dirname "$WRAPPER")"
+          cd "$PROJECT_DIR"
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleDebug
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          find . -type f -path '*/build/outputs/apk/*/*.apk' -exec cp {} "$GITHUB_WORKSPACE/output/" \;
+          echo "Built APKs:" 
+          ls -lh "$GITHUB_WORKSPACE/output"
+      - name: Upload source diagnostics and APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: april-wallpaper-diagnostics
+          path: |
+            work/
+            output/
+          if-no-files-found: warn
