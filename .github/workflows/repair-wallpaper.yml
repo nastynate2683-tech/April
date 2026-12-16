@@ -1,4 +1,4 @@
-name: Inspect and build original APRIL wallpaper
+name: Repair and build original APRIL wallpaper
 on:
   push:
     branches:
@@ -9,51 +9,41 @@ on:
       - AnonymousClockstopper_TrueDepth_Gyro_FIXED_download.zip
   workflow_dispatch:
 jobs:
-  inspect-build:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack original project archive
+      - name: Unpack original project
         run: |
-          mkdir -p work
+          mkdir -p work output
           unzip -q AnonymousClockstopper_TrueDepth_Gyro_FIXED_download.zip -d work
-          echo "=== ARCHIVE CONTENTS ==="
-          find work -maxdepth 5 -type f | sort | head -250
-          echo "=== ANDROID PROJECT FILES ==="
-          find work -type f \( -name AndroidManifest.xml -o -name build.gradle -o -name build.gradle.kts -o -name settings.gradle -o -name settings.gradle.kts -o -name gradlew \) -print
-          echo "=== WALLPAPER SOURCE FILES ==="
-          find work -type f \( -iname '*Wallpaper*' -o -iname '*Renderer*' -o -iname '*Parallax*' \) -print
-      - name: Set up Java
-        uses: actions/setup-java@v4
+          cp integration-patch/GyroWallpaperService.kt work/app/src/main/java/com/example/motogyro/GyroWallpaperService.kt
+          cp integration-patch/WallpaperRenderer.kt work/app/src/main/java/com/example/motogyro/WallpaperRenderer.kt
+          echo "Patched original wallpaper lifecycle and renderer."
+          grep -R "onSurfaceRedrawNeeded\|renderOnce\|surfaceFrame" -n work/app/src/main/java
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-      - name: Build original Android project when wrapper is present
-        id: build
-        continue-on-error: true
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install Android SDK platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build original APRIL wallpaper APK
         run: |
-          WRAPPER="$(find work -type f -name gradlew -print -quit)"
-          if [ -z "$WRAPPER" ]; then
-            echo "No Gradle wrapper found in source archive." | tee work/build-status.txt
-            exit 2
-          fi
-          PROJECT_DIR="$(dirname "$WRAPPER")"
-          cd "$PROJECT_DIR"
-          chmod +x ./gradlew
-          ./gradlew --no-daemon assembleDebug
-          mkdir -p "$GITHUB_WORKSPACE/output"
-          find . -type f -path '*/build/outputs/apk/*/*.apk' -exec cp {} "$GITHUB_WORKSPACE/output/" \;
-          echo "Built APKs:" 
-          ls -lh "$GITHUB_WORKSPACE/output"
-      - name: Upload source diagnostics and APK
-        if: always()
+          cd work
+          gradle --no-daemon clean assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/output/APRIL-3D-Wallpaper-Moto-G-Play-2026.apk"
+          cd "$GITHUB_WORKSPACE"
+          ls -lh output/*.apk
+          sha256sum output/*.apk
+      - name: Upload repaired APK
         uses: actions/upload-artifact@v4
         with:
-          name: april-wallpaper-diagnostics
-          path: |
-            work/
-            output/
-          if-no-files-found: warn
-
+          name: APRIL-3D-Wallpaper-Moto-G-Play-2026
+          path: output/APRIL-3D-Wallpaper-Moto-G-Play-2026.apk
+          if-no-files-found: error
